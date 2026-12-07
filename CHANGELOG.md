@@ -9,3 +9,7 @@ The submitted report, results, figures, logs and the original scripts are untouc
   converter from the `alerts.json` written by `ids_rules_v2.py` to ECS-style NDJSON and CEF files,
   with `tests/test_alert_export.py` and `samples/alerts_example.json` (documentation-range IPs).
   It does not send anything over the network; delivery needs a file shipper you run yourself.
+- Triage summary: added `scripts/alert_summary.py`, an offline per-source summary of `alerts.json`
+  (ranked by severity, ATT&CK IDs, time window, and a flag when brute force is followed by
+  suspicious commands from the same source), with `tests/test_alert_summary.py`. It reads one
+  file and prints text or JSON; no network access.
