@@ -11,6 +11,11 @@ pattern that suggests a guessed password actually worked).
 Offline only: reads one file, prints text or JSON. Standard library only.
 
 Usage: python3 alert_summary.py alerts.json [--format text|json]
+           [--min-severity LOW|MEDIUM|HIGH|CRITICAL] [--fail-on-compromise]
+
+--min-severity drops individual alerts below the level before grouping.
+--fail-on-compromise exits 2 if any source is flagged, so a cron job or CI
+step can react to it (exit 0 otherwise).
 """
 import argparse
 import json
@@ -89,6 +94,12 @@ def summarise(alerts):
     return out
 
 
+def filter_min_severity(alerts, minimum):
+    """Keep alerts whose (normalised) severity is at or above `minimum`."""
+    floor = SEVERITY_RANK[minimum.upper()]
+    return [a for a in alerts if SEVERITY_RANK[_sev(a)] >= floor]
+
+
 def render_text(groups):
     if not groups:
         return "No alerts to summarise."
@@ -123,9 +134,16 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("alerts_json")
     p.add_argument("--format", choices=("text", "json"), default="text")
+    p.add_argument("--min-severity", type=str.upper, choices=tuple(SEVERITY_RANK),
+                   default="LOW", help="ignore alerts below this severity")
+    p.add_argument("--fail-on-compromise", action="store_true",
+                   help="exit with status 2 if any source shows brute force then commands")
     args = p.parse_args(argv)
-    groups = summarise(load_alerts(args.alerts_json))
+    alerts = filter_min_severity(load_alerts(args.alerts_json), args.min_severity)
+    groups = summarise(alerts)
     print(json.dumps(groups, indent=2) if args.format == "json" else render_text(groups))
+    if args.fail_on_compromise and any(g["possible_compromise"] for g in groups):
+        return 2
     return 0
 
 

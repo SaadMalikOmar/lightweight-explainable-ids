@@ -13,3 +13,6 @@ The submitted report, results, figures, logs and the original scripts are untouc
   (ranked by severity, ATT&CK IDs, time window, and a flag when brute force is followed by
   suspicious commands from the same source), with `tests/test_alert_summary.py`. It reads one
   file and prints text or JSON; no network access.
+- `scripts/alert_summary.py`: added `--min-severity` (drop alerts below a level before grouping)
+  and `--fail-on-compromise` (exit status 2 when a source shows brute force then commands), so the
+  summary can gate a cron job or CI step. Two new tests in `tests/test_alert_summary.py`.

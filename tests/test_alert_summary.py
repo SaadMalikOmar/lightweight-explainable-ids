@@ -52,6 +52,22 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(s.render_text([]), "No alerts to summarise.")
         self.assertIn("POSSIBLE COMPROMISE", s.render_text(s.summarise(s.load_alerts(SAMPLE))))
 
+    def test_min_severity_filters_alerts(self):
+        alerts = [brute("192.0.2.1"), cmd("192.0.2.1", "2025-01-10T10:06:00Z", sev="LOW")]
+        kept = s.filter_min_severity(alerts, "high")
+        self.assertEqual([a["alert_type"] for a in kept], ["BRUTE_FORCE"])
+        self.assertEqual(len(s.filter_min_severity(alerts, "LOW")), 2)
+
+    def test_fail_on_compromise_exit_code(self):
+        import contextlib, io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(s.main([SAMPLE, "--fail-on-compromise"]), 2)
+            self.assertEqual(s.main([SAMPLE]), 0)
+            # filtering out the HIGH alerts removes the evidence of compromise
+            self.assertEqual(s.main([SAMPLE, "--fail-on-compromise",
+                                     "--min-severity", "CRITICAL"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
