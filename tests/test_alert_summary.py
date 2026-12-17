@@ -68,6 +68,22 @@ class SummaryTests(unittest.TestCase):
             self.assertEqual(s.main([SAMPLE, "--fail-on-compromise",
                                      "--min-severity", "CRITICAL"]), 0)
 
+    def test_dedupe_ignores_rerun_timestamp_on_brute_force(self):
+        a, b = brute("192.0.2.1"), brute("192.0.2.1")
+        b["timestamp"] = "2025-02-01T00:00:00"
+        self.assertEqual(len(s.dedupe_alerts([a, b])), 1)
+        g = s.summarise(s.dedupe_alerts([a, b]))
+        self.assertEqual(g[0]["failed_logins"], 6)
+
+    def test_dedupe_keeps_distinct_commands(self):
+        alerts = [cmd("192.0.2.1", "2025-01-10T10:06:00Z"),
+                  cmd("192.0.2.1", "2025-01-10T10:06:00Z"),
+                  cmd("192.0.2.1", "2025-01-10T10:06:00Z", c="curl http://example.com/y")]
+        self.assertEqual(len(s.dedupe_alerts(alerts)), 2)
+
+    def test_multiple_files_merge(self):
+        self.assertEqual(s.main([SAMPLE, SAMPLE, "--fail-on-compromise"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

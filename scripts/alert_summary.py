@@ -10,12 +10,18 @@ pattern that suggests a guessed password actually worked).
 
 Offline only: reads one file, prints text or JSON. Standard library only.
 
-Usage: python3 alert_summary.py alerts.json [--format text|json]
+Usage: python3 alert_summary.py alerts.json [more.json ...] [--format text|json]
            [--min-severity LOW|MEDIUM|HIGH|CRITICAL] [--fail-on-compromise]
 
 --min-severity drops individual alerts below the level before grouping.
 --fail-on-compromise exits 2 if any source is flagged, so a cron job or CI
 step can react to it (exit 0 otherwise).
+
+Several files may be given (e.g. one per run). Repeated alerts for the same
+underlying event are collapsed first, so re-running the IDS over the same log
+does not inflate counts. Brute-force alerts are compared on their evidence
+(source, first/last seen, count), not on the wall-clock "timestamp" field,
+which ids_rules_v2.py sets to the time the rule ran.
 """
 import argparse
 import json
@@ -94,6 +100,25 @@ def summarise(alerts):
     return out
 
 
+def _dedupe_key(alert):
+    if alert.get("alert_type") == "BRUTE_FORCE":
+        return ("BRUTE_FORCE", str(alert.get("src_ip")), str(alert.get("first_seen")),
+                str(alert.get("last_seen")), str(alert.get("count")))
+    return (str(alert.get("alert_type")), str(alert.get("src_ip")),
+            str(alert.get("timestamp")), str(alert.get("command")))
+
+
+def dedupe_alerts(alerts):
+    """Drop repeats of the same underlying event, keeping the first occurrence."""
+    seen, kept = set(), []
+    for a in alerts:
+        k = _dedupe_key(a)
+        if k not in seen:
+            seen.add(k)
+            kept.append(a)
+    return kept
+
+
 def filter_min_severity(alerts, minimum):
     """Keep alerts whose (normalised) severity is at or above `minimum`."""
     floor = SEVERITY_RANK[minimum.upper()]
@@ -132,14 +157,15 @@ def load_alerts(path):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("alerts_json")
+    p.add_argument("alerts_json", nargs="+", help="one or more alerts.json files")
     p.add_argument("--format", choices=("text", "json"), default="text")
     p.add_argument("--min-severity", type=str.upper, choices=tuple(SEVERITY_RANK),
                    default="LOW", help="ignore alerts below this severity")
     p.add_argument("--fail-on-compromise", action="store_true",
                    help="exit with status 2 if any source shows brute force then commands")
     args = p.parse_args(argv)
-    alerts = filter_min_severity(load_alerts(args.alerts_json), args.min_severity)
+    alerts = [a for path in args.alerts_json for a in load_alerts(path)]
+    alerts = filter_min_severity(dedupe_alerts(alerts), args.min_severity)
     groups = summarise(alerts)
     print(json.dumps(groups, indent=2) if args.format == "json" else render_text(groups))
     if args.fail_on_compromise and any(g["possible_compromise"] for g in groups):

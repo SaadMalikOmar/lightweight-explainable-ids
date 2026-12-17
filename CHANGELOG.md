@@ -16,3 +16,7 @@ The submitted report, results, figures, logs and the original scripts are untouc
 - `scripts/alert_summary.py`: added `--min-severity` (drop alerts below a level before grouping)
   and `--fail-on-compromise` (exit status 2 when a source shows brute force then commands), so the
   summary can gate a cron job or CI step. Two new tests in `tests/test_alert_summary.py`.
+- `scripts/alert_summary.py`: accepts several alert files and collapses repeats of the same
+  event before grouping (brute-force alerts are matched on source/first/last/count, because their
+  `timestamp` is the time the rule ran), so re-running the IDS over one log no longer inflates
+  counts. Three new tests in `tests/test_alert_summary.py`.
