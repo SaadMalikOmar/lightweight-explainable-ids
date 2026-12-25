@@ -20,3 +20,6 @@ The submitted report, results, figures, logs and the original scripts are untouc
   event before grouping (brute-force alerts are matched on source/first/last/count, because their
   `timestamp` is the time the rule ran), so re-running the IDS over one log no longer inflates
   counts. Three new tests in `tests/test_alert_summary.py`.
+- `scripts/alert_summary.py`: a missing, unreadable, malformed or non-list input file now prints
+  `error: cannot read <path>: ...` on stderr and exits 1 instead of a traceback, so a broken input
+  is distinguishable from "no compromise" (0) and "compromise" (2) in a cron or CI step. One new test.

@@ -15,7 +15,9 @@ Usage: python3 alert_summary.py alerts.json [more.json ...] [--format text|json]
 
 --min-severity drops individual alerts below the level before grouping.
 --fail-on-compromise exits 2 if any source is flagged, so a cron job or CI
-step can react to it (exit 0 otherwise).
+step can react to it (exit 0 otherwise). Exit 1 means an input file was
+missing, unreadable or not a JSON list (reported on stderr, no traceback), so a
+broken input is never mistaken for "no compromise".
 
 Several files may be given (e.g. one per run). Repeated alerts for the same
 underlying event are collapsed first, so re-running the IDS over the same log
@@ -164,7 +166,13 @@ def main(argv=None):
     p.add_argument("--fail-on-compromise", action="store_true",
                    help="exit with status 2 if any source shows brute force then commands")
     args = p.parse_args(argv)
-    alerts = [a for path in args.alerts_json for a in load_alerts(path)]
+    alerts = []
+    for path in args.alerts_json:
+        try:
+            alerts.extend(load_alerts(path))
+        except (OSError, ValueError) as exc:  # ValueError covers JSONDecodeError
+            print(f"error: cannot read {path}: {exc}", file=sys.stderr)
+            return 1
     alerts = filter_min_severity(dedupe_alerts(alerts), args.min_severity)
     groups = summarise(alerts)
     print(json.dumps(groups, indent=2) if args.format == "json" else render_text(groups))

@@ -84,6 +84,22 @@ class SummaryTests(unittest.TestCase):
     def test_multiple_files_merge(self):
         self.assertEqual(s.main([SAMPLE, SAMPLE, "--fail-on-compromise"]), 2)
 
+    def test_bad_input_files_exit_1_without_traceback(self):
+        import contextlib, io, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            bad = os.path.join(d, "bad.json")
+            with open(bad, "w") as f:
+                f.write("{not json")
+            obj = os.path.join(d, "obj.json")
+            with open(obj, "w") as f:
+                f.write("{}")
+            for path in (bad, obj, os.path.join(d, "missing.json")):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    rc = s.main([path, "--fail-on-compromise"])
+                self.assertEqual(rc, 1)
+                self.assertIn("cannot read", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
